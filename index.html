@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suivi Dos L4/S1 — Monitoring Quotidien</title>
+
+    <!-- Police Inter pour une lisibilité médicale et moderne -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#4f46e5',
+                            600: '#4338ca',
+                            700: '#3730a3',
+                        },
+                        coral: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- Styles complémentaires pour les curseurs natifs et la mise en page d'impression / PDF -->
+    <style>
+        /* Curseurs ergonomiques compatibles tous navigateurs */
+        input[type="range"].score-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 10px;
+            border-radius: 9999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].score-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 9999px;
+            background: #ffffff;
+            border: 3px solid var(--thumb-color, #4f46e5);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.2s ease;
+        }
+        input[type="range"].score-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type="range"].score-slider::-moz-range-thumb {
+            width: 26px;
+            height: 26px;
+            border-radius: 9999px;
+            background: #ffffff;
+            border: 3px solid var(--thumb-color, #4f46e5);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.2s ease;
+        }
+
+        /* Animation douce d'apparition */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-toast {
+            animation: fadeSlideUp 0.25s ease-out forwards;
+        }
+
+        /* Mise en page dédiée à l'impression / PDF pour médecin ou kiné */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .print-break-before {
+                break-before: page;
+                page-break-before: always;
+            }
+            .shadow-sm, .shadow-md, .shadow-lg {
+                box-shadow: none !important;
+            }
+            main {
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+            .print-full-col {
+                grid-column: span 12 / span 12 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ==================== EN-TÊTE PRINCIPAL ==================== -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <!-- Identité de l'application -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <!-- Icône colonne vertébrale / activité santé -->
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M8.5 6.5h7M8 10.5h8M8 14.5h8M9 18.5h6"/>
+                            <circle cx="12" cy="14.5" r="2.2" fill="currentColor" class="text-rose-300 stroke-none"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">Suivi Dos L4/S1</h1>
+                            <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                                <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                                <span id="sync-text">Connexion…</span>
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500">Monitoring quotidien • Raideur &amp; Douleurs lombaires</p>
+                    </div>
+                </div>
+
+                <!-- Actions globales : Export CSV & Imprimer / PDF -->
+                <div class="flex items-center gap-2">
+                    <button id="btn-export-csv" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] transition shadow-xs" title="Exporter l'historique au format CSV (Excel)">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 16.5v1.75A2.25 2.25 0 006.25 20.5h11.5A2.25 2.25 0 0020 18.25V16.5M16 4h2a2 2 0 012 2v3M8 4H6a2 2 0 00-2 2v3"/>
+                        </svg>
+                        <span class="hidden sm:inline">Exporter CSV</span>
+                        <span class="sm:hidden">CSV</span>
+                    </button>
+                    <button id="btn-print" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.98] transition shadow-xs" title="Imprimer ou enregistrer en PDF pour votre médecin ou kinésithérapeute">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V4h12v5M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6v-7z"/>
+                        </svg>
+                        <span class="hidden sm:inline">Imprimer / PDF</span>
+                        <span class="sm:hidden">PDF</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== EN-TÊTE SPÉCIAL IMPRESSION / PDF ==================== -->
+    <div class="hidden print-only px-2 pt-2 pb-4 border-b-2 border-slate-800 mb-6">
+        <div class="flex items-start justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Bilan de Suivi Lombaire — Régions L4/S1</h1>
+                <p class="text-sm text-slate-600 mt-1">Relevé quotidien d'auto-évaluation (Raideur &amp; Douleurs sur une échelle de 0 à 10)</p>
+            </div>
+            <div class="text-right text-xs text-slate-600">
+                <p id="print-date-generated" class="font-semibold text-slate-800"></p>
+                <p id="print-period-summary" class="mt-0.5"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONTENU PRINCIPAL ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Bannière Données d'Exemple (affichée si base vide ou si des données démo sont présentes) -->
+        <div id="demo-banner" class="hidden no-print"></div>
+
+        <!-- Grille Principale : Saisie à gauche (4 cols) + Tableau de bord & Courbes à droite (8 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- ==================== COLONNE GAUCHE : SAISIE RAPIDE ==================== -->
+            <section id="section-entry" class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24 no-print">
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <!-- Bandeau titre du formulaire -->
+                    <div class="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white flex items-center justify-between">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                                Saisie rapide
+                            </h2>
+                            <p id="form-mode-hint" class="text-xs text-slate-500 mt-0.5">Nouveau relevé pour ce créneau</p>
+                        </div>
+                        <span id="day-progress-pill" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+                            0/3 aujourd'hui
+                        </span>
+                    </div>
+
+                    <form id="entry-form" class="p-5 space-y-5">
+                        <!-- Sélecteur de date avec navigation rapide -->
+                        <div>
+                            <label for="entry-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                                Date du relevé
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btn-prev-day" class="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 active:scale-95 transition" title="Jour précédent" aria-label="Jour précédent">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                                    </svg>
+                                </button>
+                                <input type="date" id="entry-date" required class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                                <button type="button" id="btn-next-day" class="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 active:scale-95 transition" title="Jour suivant" aria-label="Jour suivant">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                    </svg>
+                                </button>
+                                <button type="button" id="btn-today" class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-semibold text-slate-600 transition shrink-0">
+                                    Auj.
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Sélecteur de créneau : Matin / Midi / Soir avec indicateurs visuels -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Moment de la journée</span>
+                                <span id="selected-date-label" class="text-xs font-medium text-slate-500 capitalize"></span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Créneau horaire">
+                                <!-- Bouton Matin -->
+                                <button type="button" data-slot="matin" class="slot-btn group relative flex flex-col items-center justify-center p-3 rounded-xl border-2 text-center transition focus:outline-none">
+                                    <span class="slot-check hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    </span>
+                                    <svg class="w-5 h-5 mb-1 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2M4.22 10.22l1.42 1.42M18.36 10.22l-1.42 1.42M3 16h18M7 16a5 5 0 0110 0"/>
+                                    </svg>
+                                    <span class="text-xs font-bold text-slate-800">Matin</span>
+                                    <span class="slot-mini-status text-[10px] text-slate-400 mt-0.5 truncate max-w-full">À saisir</span>
+                                </button>
+
+                                <!-- Bouton Midi -->
+                                <button type="button" data-slot="midi" class="slot-btn group relative flex flex-col items-center justify-center p-3 rounded-xl border-2 text-center transition focus:outline-none">
+                                    <span class="slot-check hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    </span>
+                                    <svg class="w-5 h-5 mb-1 text-orange-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <circle cx="12" cy="12" r="4"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+                                    </svg>
+                                    <span class="text-xs font-bold text-slate-800">Midi</span>
+                                    <span class="slot-mini-status text-[10px] text-slate-400 mt-0.5 truncate max-w-full">À saisir</span>
+                                </button>
+
+                                <!-- Bouton Soir -->
+                                <button type="button" data-slot="soir" class="slot-btn group relative flex flex-col items-center justify-center p-3 rounded-xl border-2 text-center transition focus:outline-none">
+                                    <span class="slot-check hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    </span>
+                                    <svg class="w-5 h-5 mb-1 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                                    </svg>
+                                    <span class="text-xs font-bold text-slate-800">Soir</span>
+                                    <span class="slot-mini-status text-[10px] text-slate-400 mt-0.5 truncate max-w-full">Avant coucher</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Curseur 1 : Raideur (0 à 10) -->
+                        <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-indigo-600 shrink-0"></span>
+                                    <label for="slider-stiffness" class="text-sm font-bold text-slate-900">Raideur</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span id="stiffness-level-label" class="text-xs font-medium px-2 py-0.5 rounded-full"></span>
+                                    <span id="stiffness-value-badge" class="text-base font-bold tabular-nums px-2.5 py-0.5 rounded-lg min-w-[3.2rem] text-center">3/10</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button type="button" data-step="stiffness" data-delta="-1" class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center hover:bg-slate-100 active:scale-95 transition shrink-0 shadow-xs" aria-label="Diminuer la raideur">−</button>
+                                <div class="flex-1 flex flex-col">
+                                    <input type="range" id="slider-stiffness" min="0" max="10" step="1" value="3" class="score-slider w-full">
+                                    <div class="flex justify-between text-[10px] text-slate-400 font-medium px-1 mt-1.5 select-none">
+                                        <span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span>
+                                    </div>
+                                </div>
+                                <button type="button" data-step="stiffness" data-delta="1" class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center hover:bg-slate-100 active:scale-95 transition shrink-0 shadow-xs" aria-label="Augmenter la raideur">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Curseur 2 : Douleurs régions L4/S1 (0 à 10) -->
+                        <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-rose-600 shrink-0"></span>
+                                    <label for="slider-pain" class="text-sm font-bold text-slate-900">Douleurs régions L4/S1</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span id="pain-level-label" class="text-xs font-medium px-2 py-0.5 rounded-full"></span>
+                                    <span id="pain-value-badge" class="text-base font-bold tabular-nums px-2.5 py-0.5 rounded-lg min-w-[3.2rem] text-center">3/10</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button type="button" data-step="pain" data-delta="-1" class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center hover:bg-slate-100 active:scale-95 transition shrink-0 shadow-xs" aria-label="Diminuer les douleurs L4/S1">−</button>
+                                <div class="flex-1 flex flex-col">
+                                    <input type="range" id="slider-pain" min="0" max="10" step="1" value="3" class="score-slider w-full">
+                                    <div class="flex justify-between text-[10px] text-slate-400 font-medium px-1 mt-1.5 select-none">
+                                        <span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span>
+                                    </div>
+                                </div>
+                                <button type="button" data-step="pain" data-delta="1" class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center hover:bg-slate-100 active:scale-95 transition shrink-0 shadow-xs" aria-label="Augmenter les douleurs L4/S1">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Note / Contexte optionnel avec tags rapides -->
+                        <div>
+                            <label for="entry-note" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                                Note / Contexte <span class="font-normal normal-case text-slate-400">(optionnel)</span>
+                            </label>
+                            <textarea id="entry-note" rows="2" maxlength="250" placeholder="Ex : étirements 10 min, position assise prolongée, antalgique…" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition resize-none"></textarea>
+                            <!-- Raccourcis de contexte -->
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                <button type="button" class="quick-tag px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition">+ Étirements</button>
+                                <button type="button" class="quick-tag px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition">+ Position assise</button>
+                                <button type="button" class="quick-tag px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition">+ Marche</button>
+                                <button type="button" class="quick-tag px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition">+ Antalgique</button>
+                                <button type="button" class="quick-tag px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition">+ Séance kiné</button>
+                            </div>
+                        </div>
+
+                        <!-- Bouton de soumission -->
+                        <button type="submit" id="btn-save-entry" class="w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            <span id="btn-save-label">Enregistrer le relevé</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ==================== COLONNE DROITE : KPIS & TABLEAU DE BORD ==================== -->
+            <section class="lg:col-span-7 xl:col-span-8 space-y-6 print-full-col">
+
+                <!-- Barre de filtres globaux (Période, Vue, Créneau) -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3 no-print">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <!-- Filtres de période -->
+                        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto max-w-full" role="group" aria-label="Période d'analyse">
+                            <button type="button" data-period="7" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">7 jours</button>
+                            <button type="button" data-period="14" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">14 jours</button>
+                            <button type="button" data-period="30" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">30 jours</button>
+                            <button type="button" data-period="90" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">90 jours</button>
+                            <button type="button" data-period="all" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Tout</button>
+                        </div>
+
+                        <!-- Filtre de vue (Chronologique / Moyenne par jour) -->
+                        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl" role="group" aria-label="Mode d'agrégation">
+                            <button type="button" data-view="chronological" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Chronologique</button>
+                            <button type="button" data-view="daily" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">Moyenne / jour</button>
+                        </div>
+                    </div>
+
+                    <!-- Filtre par créneau -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <span class="text-xs font-semibold text-slate-500">Filtrer par créneau :</span>
+                        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtre par moment de la journée">
+                            <button type="button" data-slot-filter="all" class="slot-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Tous</button>
+                            <button type="button" data-slot-filter="matin" class="slot-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Matin uniquement</button>
+                            <button type="button" data-slot-filter="midi" class="slot-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Midi uniquement</button>
+                            <button type="button" data-slot-filter="soir" class="slot-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Soir uniquement</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Indicateurs clés (KPIs) -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 print-break-inside-avoid">
+                    <!-- KPI 1 : Moyenne Raideur -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-semibold text-slate-500">Moy. Raideur</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 shrink-0"></span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1">
+                            <span id="kpi-stiffness" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">—</span>
+                            <span class="text-xs font-medium text-slate-400">/10</span>
+                        </div>
+                        <p id="kpi-stiffness-sub" class="text-[11px] text-slate-500 mt-1 truncate">Aucune donnée</p>
+                    </div>
+
+                    <!-- KPI 2 : Moyenne Douleurs L4/S1 -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-semibold text-slate-500">Moy. L4/S1</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1">
+                            <span id="kpi-pain" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">—</span>
+                            <span class="text-xs font-medium text-slate-400">/10</span>
+                        </div>
+                        <p id="kpi-pain-sub" class="text-[11px] text-slate-500 mt-1 truncate">Aucune donnée</p>
+                    </div>
+
+                    <!-- KPI 3 : Moment le plus difficile -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-semibold text-slate-500">Moment pic</span>
+                            <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <div class="mt-2">
+                            <span id="kpi-peak-slot" class="text-xl sm:text-2xl font-bold text-slate-900">—</span>
+                        </div>
+                        <p id="kpi-peak-sub" class="text-[11px] text-slate-500 mt-1 truncate">En attente de relevés</p>
+                    </div>
+
+                    <!-- KPI 4 : Total des relevés -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-semibold text-slate-500">Relevés</span>
+                            <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                            </svg>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1">
+                            <span id="kpi-count" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">0</span>
+                        </div>
+                        <p id="kpi-count-sub" class="text-[11px] text-slate-500 mt-1 truncate">Sur la période</p>
+                    </div>
+                </div>
+
+                <!-- Graphique principal combiné (Chart.js) -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 print-break-inside-avoid">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Évolution Raideur &amp; Douleurs L4/S1</h2>
+                            <p id="main-chart-subtitle" class="text-xs text-slate-500 mt-0.5">Courbes comparées sur l'échelle 0–10</p>
+                        </div>
+
+                        <!-- Cases à cocher afficher/masquer chaque courbe -->
+                        <div class="flex items-center gap-3 no-print">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2.5 py-1.5 rounded-xl bg-indigo-50/70 border border-indigo-100 hover:bg-indigo-50 transition">
+                                <input type="checkbox" id="toggle-stiffness" checked class="w-4 h-4 rounded accent-indigo-600 cursor-pointer">
+                                <span class="text-xs font-semibold text-indigo-800">Raideur</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2.5 py-1.5 rounded-xl bg-rose-50/70 border border-rose-100 hover:bg-rose-50 transition">
+                                <input type="checkbox" id="toggle-pain" checked class="w-4 h-4 rounded accent-rose-600 cursor-pointer">
+                                <span class="text-xs font-semibold text-rose-800">Douleurs L4/S1</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-72 sm:h-80">
+                        <canvas id="main-chart"></canvas>
+                        <div id="main-chart-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
+                            <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/>
+                            </svg>
+                            <p class="text-sm font-semibold text-slate-600">Aucun relevé sur cette sélection</p>
+                            <p class="text-xs text-slate-400 mt-1">Ajoutez un relevé ou élargissez la période d'analyse.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graphiques secondaires avec onglets -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 print-break-inside-avoid">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Analyses détaillées</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Lecture clinique isolée et répartition par moment de la journée</p>
+                        </div>
+                        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl no-print" role="tablist">
+                            <button type="button" data-subtab="separated" class="subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Courbes séparées</button>
+                            <button type="button" data-subtab="slots" class="subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Matin / Midi / Soir</button>
+                        </div>
+                    </div>
+
+                    <!-- Panneau 1 : Deux courbes séparées -->
+                    <div id="subpanel-separated" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                                    Raideur (0–10)
+                                </span>
+                                <span id="sep-stiffness-range" class="text-[11px] text-slate-500"></span>
+                            </div>
+                            <div class="relative w-full h-48">
+                                <canvas id="stiffness-only-chart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-rose-900 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+                                    Douleurs régions L4/S1 (0–10)
+                                </span>
+                                <span id="sep-pain-range" class="text-[11px] text-slate-500"></span>
+                            </div>
+                            <div class="relative w-full h-48">
+                                <canvas id="pain-only-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panneau 2 : Comparaison Matin / Midi / Soir -->
+                    <div id="subpanel-slots" class="hidden space-y-3">
+                        <div class="relative w-full h-60">
+                            <canvas id="slots-bar-chart"></canvas>
+                        </div>
+                        <div id="slots-summary-cards" class="grid grid-cols-3 gap-2.5 pt-1"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== SECTION HISTORIQUE COMPLET ==================== -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden print-break-before">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Historique des relevés</h2>
+                    <p id="history-subtitle" class="text-xs text-slate-500 mt-0.5">Liste chronologique inversée de tous vos relevés</p>
+                </div>
+
+                <!-- Recherche dans l'historique -->
+                <div class="flex items-center gap-2 w-full sm:w-auto no-print">
+                    <div class="relative flex-1 sm:w-64">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+                        </svg>
+                        <input type="text" id="history-search" placeholder="Filtrer par date ou note…" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vue Tableau (Tablette / Ordinateur & Impression) -->
+            <div class="hidden md:block print:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="py-3 px-5">Date</th>
+                            <th class="py-3 px-4">Créneau</th>
+                            <th class="py-3 px-4">Raideur</th>
+                            <th class="py-3 px-4">Douleurs L4/S1</th>
+                            <th class="py-3 px-4">Note / Contexte</th>
+                            <th class="py-3 px-5 text-right no-print">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+
+            <!-- Vue Cartes (Smartphone uniquement) -->
+            <div id="history-mobile-list" class="md:hidden print:hidden divide-y divide-slate-100"></div>
+
+            <!-- État vide de l'historique -->
+            <div id="history-empty" class="hidden py-12 px-6 text-center">
+                <p class="text-sm font-semibold text-slate-600">Aucun relevé enregistré pour le moment</p>
+                <p class="text-xs text-slate-400 mt-1">Utilisez le formulaire « Saisie rapide » ci-dessus pour débuter votre suivi quotidien.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Pied de page discret -->
+    <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400 no-print">
+        Suivi Dos L4/S1 — Outil d'auto-surveillance quotidienne. Ne remplace pas un avis médical.
+    </footer>
+
+    <!-- ==================== MODALE DE CONFIRMATION PERSONNALISÉE ==================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 animate-toast">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h3 id="modal-title" class="text-base font-bold text-slate-900">Confirmer l'action</h3>
+                    <p id="modal-message" class="text-sm text-slate-600 mt-1"></p>
+                </div>
+            </div>
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+                <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Annuler</button>
+                <button type="button" id="modal-confirm" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONTENEUR DE NOTIFICATIONS TOAST ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- ==================== LOGIQUE APPLICATIVE & FIREBASE ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // 1. CONSTANTES & ÉTAT GLOBAL DE L'APPLICATION
+        // =========================================================================
+        const SLOTS = {
+            matin: { key: 'matin', label: 'Matin', short: 'Matin', order: 0, badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80' },
+            midi:  { key: 'midi',  label: 'Midi',  short: 'Midi',  order: 1, badgeClass: 'bg-orange-50 text-orange-800 border-orange-200/80' },
+            soir:  { key: 'soir',  label: 'Soir (avant coucher)', short: 'Soir', order: 2, badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200/80' }
+        };
+
+        const state = {
+            entries: [],                  // Liste complète des relevés en mémoire (synchronisée avec Firestore)
+            selectedDate: getTodayISO(),  // Date sélectionnée dans le formulaire
+            selectedSlot: getDefaultSlotByHour(),
+            period: '14',                 // '7', '14', '30', '90', 'all'
+            viewMode: 'chronological',    // 'chronological' | 'daily'
+            slotFilter: 'all',            // 'all' | 'matin' | 'midi' | 'soir'
+            showStiffness: true,
+            showPain: true,
+            activeSubTab: 'separated',    // 'separated' | 'slots'
+            searchQuery: ''
+        };
+
+        // Références Firebase
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let currentAppId = 'suivi-dos-l4s1';
+        let firebaseReady = false;
+        let unsubscribeEntries = null;
+
+        // Instances Chart.js
+        let mainChart = null;
+        let stiffnessChart = null;
+        let painChart = null;
+        let slotsChart = null;
+
+        // Callback modale de confirmation
+        let pendingConfirmAction = null;
+
+        // =========================================================================
+        // 2. FONCTIONS UTILITAIRES (DATES, COULEURS D'INTENSITÉ, ÉCHAPPEMENT)
+        // =========================================================================
+
+        /** Retourne la date locale du jour au format YYYY-MM-DD */
+        function getTodayISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        /** Convertit une chaîne YYYY-MM-DD en objet Date locale (évite les décalages UTC) */
+        function parseLocalDate(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        /** Ajoute ou retire un nombre de jours à une date YYYY-MM-DD */
+        function shiftISODate(isoStr, days) {
+            const dt = parseLocalDate(isoStr);
+            dt.setDate(dt.getDate() + days);
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const d = String(dt.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        /** Formate une date YYYY-MM-DD en français lisible (ex: "Jeu. 26 nov.") */
+        function formatDateFR(isoStr, includeYear = false) {
+            const dt = parseLocalDate(isoStr);
+            const opts = { weekday: 'short', day: 'numeric', month: 'short' };
+            if (includeYear) opts.year = 'numeric';
+            return dt.toLocaleDateString('fr-FR', opts);
+        }
+
+        /** Formate une date courte pour les axes des graphiques (ex: "26/11") */
+        function formatShortDate(isoStr) {
+            const [, m, d] = isoStr.split('-');
+            return `${d}/${m}`;
+        }
+
+        /** Détermine automatiquement le créneau selon l'heure actuelle */
+        function getDefaultSlotByHour() {
+            const now = new Date();
+            const h = now.getHours() + now.getMinutes() / 60;
+            if (h < 11.5) return 'matin';
+            if (h < 17.5) return 'midi';
+            return 'soir';
+        }
+
+        /** Retourne les styles visuels et le libellé associés à une note 0-10 */
+        function getSeverityStyle(score) {
+            const v = Number(score);
+            if (v <= 2) {
+                return {
+                    hex: '#10b981',
+                    label: v === 0 ? 'Aucune' : 'Très faible',
+                    badge: 'bg-emerald-100 text-emerald-800',
+                    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                };
+            }
+            if (v <= 4) {
+                return {
+                    hex: '#eab308',
+                    label: 'Légère',
+                    badge: 'bg-yellow-100 text-yellow-800',
+                    pill: 'bg-yellow-50 text-yellow-800 border-yellow-200'
+                };
+            }
+            if (v <= 7) {
+                return {
+                    hex: '#f97316',
+                    label: 'Modérée',
+                    badge: 'bg-orange-100 text-orange-800',
+                    pill: 'bg-orange-50 text-orange-800 border-orange-200'
+                };
+            }
+            return {
+                hex: '#ef4444',
+                label: v >= 9 ? 'Sévère' : 'Intense',
+                badge: 'bg-rose-100 text-rose-800',
+                pill: 'bg-rose-50 text-rose-700 border-rose-200'
+            };
+        }
+
+        /** Échappe le HTML pour prévenir toute injection XSS dans les notes */
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /** Calcule la moyenne arrondie à 1 décimale */
+        function calcAvg(values) {
+            if (!values.length) return null;
+            const sum = values.reduce((acc, v) => acc + v, 0);
+            return Math.round((sum / values.length) * 10) / 10;
+        }
+
+        // =========================================================================
+        // 3. NOTIFICATIONS TOAST & MODALE DE CONFIRMATION (ZERO alert/confirm)
+        // =========================================================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-slate-900 text-white border-slate-800',
+                error:   'bg-rose-600 text-white border-rose-700',
+                info:    'bg-indigo-600 text-white border-indigo-700'
+            };
+            const icons = {
+                success: '<svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+                error:   '<svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>',
+                info:    '<svg class="w-4 h-4 text-indigo-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/></svg>'
+            };
+
+            toast.className = `pointer-events-auto animate-toast flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${styles[type] || styles.success}`;
+            toast.innerHTML = `${icons[type] || icons.success}<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3200);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            pendingConfirmAction = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            pendingConfirmAction = null;
+        }
+
+        // =========================================================================
+        // 4. PERSISTANCE FIREBASE (RÈGLES STRICTES : AUTH -> PATH -> NO COMPLEX QUERY)
+        // =========================================================================
+        function updateSyncBadge(status, label) {
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('sync-text');
+            text.textContent = label;
+            dot.classList.remove('animate-pulse', 'bg-amber-400', 'bg-emerald-500', 'bg-indigo-500', 'bg-rose-500');
+            if (status === 'connected') {
+                dot.classList.add('bg-emerald-500');
+            } else if (status === 'local') {
+                dot.classList.add('bg-indigo-500');
+            } else {
+                dot.classList.add('bg-rose-500');
+            }
+        }
+
+        function getEntriesCollectionRef() {
+            // RÈGLE 1 : Chemin privé strict /artifacts/{appId}/users/{userId}/{collectionName}
+            return collection(db, 'artifacts', currentAppId, 'users', currentUser.uid, 'entries');
+        }
+
+        function getEntryDocRef(entryId) {
+            return doc(db, 'artifacts', currentAppId, 'users', currentUser.uid, 'entries', entryId);
+        }
+
+        async function initFirebaseAndSync() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = typeof __firebase_config === 'string'
+                        ? JSON.parse(__firebase_config)
+                        : __firebase_config;
+
+                    currentAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'suivi-dos-l4s1';
+
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+
+                    // RÈGLE 3 : Authentifier AVANT toute opération Firestore
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    currentUser = auth.currentUser;
+                    if (!currentUser) {
+                        throw new Error("Impossible d'établir une session utilisateur.");
+                    }
+
+                    firebaseReady = true;
+                    updateSyncBadge('connected', 'Sauvegarde Cloud active');
+
+                    // RÈGLE 2 : Requête simple sur la collection (tri et filtrage faits en JS)
+                    const colRef = getEntriesCollectionRef();
+                    unsubscribeEntries = onSnapshot(
+                        colRef,
+                        (snapshot) => {
+                            const loaded = [];
+                            snapshot.forEach((docSnap) => {
+                                const data = docSnap.data();
+                                if (data && data.date && data.slot) {
+                                    loaded.push({
+                                        id: docSnap.id,
+                                        date: data.date,
+                                        slot: data.slot,
+                                        stiffness: Number(data.stiffness ?? 0),
+                                        pain: Number(data.pain ?? 0),
+                                        note: data.note || '',
+                                        isDemo: Boolean(data.isDemo),
+                                        updatedAt: Number(data.updatedAt || Date.now())
+                                    });
+                                }
+                            });
+                            state.entries = loaded;
+                            syncFormWithSelectedSlot();
+                            renderAll();
+                        },
+                        (error) => {
+                            console.error("Erreur écoute Firestore:", error);
+                            updateSyncBadge('error', 'Erreur synchronisation');
+                            showToast("Erreur lors de la synchronisation cloud.", "error");
+                        }
+                    );
+                } else {
+                    // Fallback élégant si ouvert hors environnement Firebase (mémoire uniquement)
+                    firebaseReady = false;
+                    updateSyncBadge('local', 'Mode session');
+                    syncFormWithSelectedSlot();
+                    renderAll();
+                }
+            } catch (err) {
+                console.error("Initialisation Firebase échouée:", err);
+                firebaseReady = false;
+                updateSyncBadge('error', 'Mode session active');
+                syncFormWithSelectedSlot();
+                renderAll();
+            }
+        }
+
+        /** Enregistre ou met à jour un relevé (clé unique date_slot) */
+        async function saveEntry(entry) {
+            const btn = document.getElementById('btn-save-entry');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+
+            try {
+                if (firebaseReady) {
+                    if (!currentUser) return;
+                    const docRef = getEntryDocRef(entry.id);
+                    await setDoc(docRef, entry);
+                } else {
+                    const idx = state.entries.findIndex(e => e.id === entry.id);
+                    if (idx >= 0) state.entries[idx] = entry;
+                    else state.entries.push(entry);
+                    syncFormWithSelectedSlot();
+                    renderAll();
+                }
+                showToast(`Relevé enregistré (${formatDateFR(entry.date)} • ${SLOTS[entry.slot].short}).`, 'success');
+            } catch (err) {
+                console.error("Erreur enregistrement:", err);
+                showToast("Impossible d'enregistrer le relevé.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        }
+
+        /** Supprime un relevé par son ID */
+        async function deleteEntryById(entryId) {
+            try {
+                if (firebaseReady) {
+                    if (!currentUser) return;
+                    await deleteDoc(getEntryDocRef(entryId));
+                } else {
+                    state.entries = state.entries.filter(e => e.id !== entryId);
+                    syncFormWithSelectedSlot();
+                    renderAll();
+                }
+                showToast("Relevé supprimé.", "info");
+            } catch (err) {
+                console.error("Erreur suppression:", err);
+                showToast("Erreur lors de la suppression.", "error");
+            }
+        }
+
+        /** Génère et charge 10 jours de données d'exemple réalistes */
+        async function loadDemoData() {
+            const today = getTodayISO();
+            const sampleNotes = {
+                matin: [
+                    "Raideur au réveil, 10 min d'étirements doux",
+                    "Nuit un peu agitée, dos tendu au lever",
+                    "Lever fluide après étirements la veille",
+                    "Légère barre lombaire L4/S1 au réveil",
+                    "Bonne nuit, raideur modérée qui cède vite"
+                ],
+                midi: [
+                    "Position assise prolongée au bureau",
+                    "Marche de 20 min après le déjeuner, soulagement",
+                    "Séance de kinésithérapie en fin de matinée",
+                    "Travail debout alterné, nettement mieux",
+                    "Trajet en voiture de 45 min"
+                ],
+                soir: [
+                    "Fatigue lombaire en fin de journée, bouillotte",
+                    "Étirements + gainage léger avant coucher",
+                    "Prise d'antalgique en fin d'après-midi",
+                    "Journée active, douleurs en baisse",
+                    "Repos allongé jambes surélevées"
+                ]
+            };
+
+            // Profil réaliste sur 10 jours avec légère amélioration progressive
+            const demoEntries = [];
+            for (let offset = 9; offset >= 0; offset--) {
+                const dateStr = shiftISODate(today, -offset);
+                // Tendance descendante réaliste (du jour -9 vers aujourd'hui)
+                const recoveryFactor = (9 - offset) * 0.25;
+                const dailyWave = Math.sin(offset * 1.1) * 1.1;
+
+                const daySlots = [
+                    {
+                        slot: 'matin',
+                        stiffness: Math.min(10, Math.max(1, Math.round(7.4 - recoveryFactor + dailyWave))),
+                        pain: Math.min(10, Math.max(1, Math.round(5.6 - recoveryFactor + dailyWave * 0.8)))
+                    },
+                    {
+                        slot: 'midi',
+                        stiffness: Math.min(10, Math.max(1, Math.round(4.6 - recoveryFactor * 0.8 + dailyWave * 0.6))),
+                        pain: Math.min(10, Math.max(1, Math.round(4.8 - recoveryFactor * 0.9 + dailyWave * 0.7)))
+                    },
+                    {
+                        slot: 'soir',
+                        stiffness: Math.min(10, Math.max(1, Math.round(5.8 - recoveryFactor * 0.8 + dailyWave * 0.7))),
+                        pain: Math.min(10, Math.max(1, Math.round(6.4 - recoveryFactor + dailyWave * 0.9)))
+                    }
+                ];
+
+                daySlots.forEach((s, idx) => {
+                    // Pour aujourd'hui, ne remplir que les créneaux passés ou en cours
+                    const currentSlotOrder = SLOTS[getDefaultSlotByHour()].order;
+                    if (offset === 0 && idx > currentSlotOrder) return;
+
+                    const noteList = sampleNotes[s.slot];
+                    const note = (offset + idx) % 2 === 0 ? noteList[(offset + idx) % noteList.length] : '';
+                    demoEntries.push({
+                        id: `${dateStr}_${s.slot}`,
+                        date: dateStr,
+                        slot: s.slot,
+                        stiffness: s.stiffness,
+                        pain: s.pain,
+                        note,
+                        isDemo: true,
+                        updatedAt: Date.now() - offset * 86400000
+                    });
+                });
+            }
+
+            try {
+                if (firebaseReady) {
+                    if (!currentUser) return;
+                    const batch = writeBatch(db);
+                    demoEntries.forEach(entry => {
+                        batch.set(getEntryDocRef(entry.id), entry);
+                    });
+                    await batch.commit();
+                } else {
+                    const existingMap = new Map(state.entries.map(e => [e.id, e]));
+                    demoEntries.forEach(e => existingMap.set(e.id, e));
+                    state.entries = Array.from(existingMap.values());
+                    syncFormWithSelectedSlot();
+                    renderAll();
+                }
+                showToast("Données d'exemple (10 jours) chargées avec succès.", "info");
+            } catch (err) {
+                console.error("Erreur chargement démo:", err);
+                showToast("Erreur lors du chargement des données d'exemple.", "error");
+            }
+        }
+
+        /** Supprime uniquement les données marquées comme exemples (isDemo: true) */
+        async function clearDemoData() {
+            const demoItems = state.entries.filter(e => e.isDemo);
+            if (!demoItems.length) return;
+
+            try {
+                if (firebaseReady) {
+                    if (!currentUser) return;
+                    const batch = writeBatch(db);
+                    demoItems.forEach(item => {
+                        batch.delete(getEntryDocRef(item.id));
+                    });
+                    await batch.commit();
+                } else {
+                    state.entries = state.entries.filter(e => !e.isDemo);
+                    syncFormWithSelectedSlot();
+                    renderAll();
+                }
+                showToast("Les données d'exemple ont été effacées.", "info");
+            } catch (err) {
+                console.error("Erreur suppression démo:", err);
+                showToast("Erreur lors de la suppression des exemples.", "error");
+            }
+        }
+
+        // =========================================================================
+        // 5. FILTRAGE & AGRÉGATION DES DONNÉES
+        // =========================================================================
+
+        /** Trie chronologiquement (du plus ancien au plus récent) */
+        function sortChronological(list) {
+            return [...list].sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return SLOTS[a.slot].order - SLOTS[b.slot].order;
+            });
+        }
+
+        /** Retourne les relevés filtrés par période (sans filtre créneau) */
+        function getPeriodEntries() {
+            if (state.period === 'all') {
+                return sortChronological(state.entries);
+            }
+            const days = parseInt(state.period, 10);
+            const cutoff = shiftISODate(getTodayISO(), -(days - 1));
+            return sortChronological(state.entries.filter(e => e.date >= cutoff));
+        }
+
+        /** Retourne les relevés filtrés par période ET par créneau */
+        function getFilteredEntries() {
+            const periodList = getPeriodEntries();
+            if (state.slotFilter === 'all') return periodList;
+            return periodList.filter(e => e.slot === state.slotFilter);
+        }
+
+        /** Agrège les relevés par jour (moyenne quotidienne) */
+        function aggregateByDay(entries) {
+            const byDate = new Map();
+            entries.forEach(e => {
+                if (!byDate.has(e.date)) {
+                    byDate.set(e.date, { date: e.date, stiffnessArr: [], painArr: [], notes: [], count: 0 });
+                }
+                const g = byDate.get(e.date);
+                g.stiffnessArr.push(e.stiffness);
+                g.painArr.push(e.pain);
+                if (e.note) g.notes.push(`${SLOTS[e.slot].short} : ${e.note}`);
+                g.count += 1;
+            });
+
+            return Array.from(byDate.values())
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map(g => ({
+                    date: g.date,
+                    label: formatShortDate(g.date),
+                    fullLabel: formatDateFR(g.date, true),
+                    slotLabel: `Moyenne du jour (${g.count} relevé${g.count > 1 ? 's' : ''})`,
+                    stiffness: calcAvg(g.stiffnessArr),
+                    pain: calcAvg(g.painArr),
+                    note: g.notes.join(' • ')
+                }));
+        }
+
+        /** Prépare la série de points pour les courbes selon le mode (chronologique ou journalier) */
+        function buildChartSeries(filteredEntries) {
+            if (state.viewMode === 'daily') {
+                return aggregateByDay(filteredEntries);
+            }
+            return filteredEntries.map(e => ({
+                date: e.date,
+                label: `${formatShortDate(e.date)} ${SLOTS[e.slot].short.charAt(0)}`,
+                fullLabel: formatDateFR(e.date, true),
+                slotLabel: SLOTS[e.slot].label,
+                stiffness: e.stiffness,
+                pain: e.pain,
+                note: e.note
+            }));
+        }
+
+        // =========================================================================
+        // 6. GESTION DU FORMULAIRE DE SAISIE RAPIDE
+        // =========================================================================
+        function updateSliderVisual(type, value) {
+            const v = Math.max(0, Math.min(10, Number(value)));
+            const slider = document.getElementById(`slider-${type}`);
+            const badge = document.getElementById(`${type}-value-badge`);
+            const levelLabel = document.getElementById(`${type}-level-label`);
+            const sev = getSeverityStyle(v);
+
+            slider.value = v;
+            slider.style.setProperty('--thumb-color', sev.hex);
+            const pct = (v / 10) * 100;
+            slider.style.background = `linear-gradient(to right, ${sev.hex} 0%, ${sev.hex} ${pct}%, #e2e8f0 ${pct}%, #e2e8f0 100%)`;
+
+            badge.textContent = `${v}/10`;
+            badge.className = `text-base font-bold tabular-nums px-2.5 py-0.5 rounded-lg min-w-[3.2rem] text-center ${sev.badge}`;
+
+            levelLabel.textContent = sev.label;
+            levelLabel.className = `text-xs font-medium px-2 py-0.5 rounded-full border ${sev.pill}`;
+        }
+
+        /** Met à jour les 3 boutons de créneaux (Matin/Midi/Soir) et charge les valeurs existantes */
+        function syncFormWithSelectedSlot() {
+            const dateInput = document.getElementById('entry-date');
+            dateInput.value = state.selectedDate;
+            document.getElementById('selected-date-label').textContent = formatDateFR(state.selectedDate, true);
+
+            // Relevés existants pour la date sélectionnée
+            const dayEntries = state.entries.filter(e => e.date === state.selectedDate);
+            const dayMap = new Map(dayEntries.map(e => [e.slot, e]));
+
+            // Pill progression du jour
+            const progressPill = document.getElementById('day-progress-pill');
+            const isToday = state.selectedDate === getTodayISO();
+            const count = dayEntries.length;
+            progressPill.textContent = `${count}/3 ${isToday ? "aujourd'hui" : "ce jour"}`;
+            progressPill.className = count === 3
+                ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800'
+                : 'px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700';
+
+            // Mise à jour visuelle des 3 boutons créneaux
+            document.querySelectorAll('.slot-btn').forEach(btn => {
+                const slot = btn.dataset.slot;
+                const isSelected = slot === state.selectedSlot;
+                const existing = dayMap.get(slot);
+                const checkEl = btn.querySelector('.slot-check');
+                const statusEl = btn.querySelector('.slot-mini-status');
+
+                btn.classList.remove(
+                    'border-indigo-600', 'bg-indigo-50/70', 'ring-2', 'ring-indigo-500/20',
+                    'border-emerald-200', 'bg-emerald-50/40', 'border-slate-200', 'bg-white', 'hover:border-slate-300'
+                );
+
+                if (isSelected) {
+                    btn.classList.add('border-indigo-600', 'bg-indigo-50/70', 'ring-2', 'ring-indigo-500/20');
+                } else if (existing) {
+                    btn.classList.add('border-emerald-200', 'bg-emerald-50/40', 'hover:border-emerald-300');
+                } else {
+                    btn.classList.add('border-slate-200', 'bg-white', 'hover:border-slate-300');
+                }
+
+                if (existing) {
+                    checkEl.classList.remove('hidden');
+                    statusEl.textContent = `R:${existing.stiffness} • D:${existing.pain}`;
+                    statusEl.className = 'slot-mini-status text-[10px] font-semibold text-emerald-700 mt-0.5';
+                } else {
+                    checkEl.classList.add('hidden');
+                    statusEl.textContent = slot === 'soir' ? 'Avant coucher' : 'À saisir';
+                    statusEl.className = 'slot-mini-status text-[10px] text-slate-400 mt-0.5';
+                }
+            });
+
+            // Charger les données dans le formulaire si le créneau existe déjà
+            const currentEntry = dayMap.get(state.selectedSlot);
+            const modeHint = document.getElementById('form-mode-hint');
+            const saveLabel = document.getElementById('btn-save-label');
+            const noteInput = document.getElementById('entry-note');
+
+            if (currentEntry) {
+                updateSliderVisual('stiffness', currentEntry.stiffness);
+                updateSliderVisual('pain', currentEntry.pain);
+                noteInput.value = currentEntry.note || '';
+                modeHint.textContent = `Modification du relevé (${SLOTS[state.selectedSlot].short})`;
+                modeHint.className = 'text-xs text-emerald-700 font-medium mt-0.5';
+                saveLabel.textContent = 'Mettre à jour le relevé';
+            } else {
+                updateSliderVisual('stiffness', 3);
+                updateSliderVisual('pain', 3);
+                noteInput.value = '';
+                modeHint.textContent = `Nouveau relevé (${SLOTS[state.selectedSlot].label})`;
+                modeHint.className = 'text-xs text-slate-500 mt-0.5';
+                saveLabel.textContent = 'Enregistrer le relevé';
+            }
+        }
+
+        // =========================================================================
+        // 7. RENDU DES COMPOSANTS (BANNIÈRE DÉMO, FILTRES, KPIS, GRAPHIQUES, HISTORIQUE)
+        // =========================================================================
+        function renderAll() {
+            renderDemoBanner();
+            renderFilterButtons();
+            const periodEntries = getPeriodEntries();
+            const filteredEntries = getFilteredEntries();
+            renderKPIs(filteredEntries, periodEntries);
+            renderMainChart(filteredEntries);
+            renderSecondaryCharts(filteredEntries, periodEntries);
+            renderHistory();
+            updatePrintMetadata(filteredEntries);
+        }
+
+        function renderDemoBanner() {
+            const container = document.getElementById('demo-banner');
+            const hasEntries = state.entries.length > 0;
+            const hasDemo = state.entries.some(e => e.isDemo);
+
+            if (!hasEntries) {
+                container.className = 'bg-gradient-to-r from-indigo-50 via-white to-rose-50/60 border border-indigo-200/70 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 no-print';
+                container.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-slate-800">Bienvenue sur votre carnet de suivi lombaire</p>
+                            <p class="text-xs text-slate-500">Enregistrez votre premier relevé ou découvrez instantanément le rendu des courbes avec un jeu d'essai.</p>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-load-demo" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-600 hover:text-white transition shadow-xs">
+                        Charger des données d'exemple (10 jours)
+                    </button>
+                `;
+                document.getElementById('btn-load-demo').addEventListener('click', loadDemoData);
+            } else if (hasDemo) {
+                container.className = 'bg-amber-50/80 border border-amber-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print';
+                container.innerHTML = `
+                    <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-900">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                        <span><strong>Mode aperçu :</strong> des données d'exemple sont actuellement incluses dans vos courbes.</span>
+                    </div>
+                    <button type="button" id="btn-clear-demo" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-amber-800 border border-amber-300 hover:bg-amber-100 transition">
+                        Effacer les données d'exemple
+                    </button>
+                `;
+                document.getElementById('btn-clear-demo').addEventListener('click', () => {
+                    openConfirmModal(
+                        "Effacer les données d'exemple ?",
+                        "Seuls les relevés de démonstration seront supprimés. Vos propres relevés saisis manuellement seront conservés.",
+                        clearDemoData
+                    );
+                });
+            } else {
+                container.className = 'hidden no-print';
+                container.innerHTML = '';
+            }
+        }
+
+        function renderFilterButtons() {
+            // Boutons période
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                const active = btn.dataset.period === state.period;
+                btn.className = `period-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+                    active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`;
+            });
+
+            // Boutons vue
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                const active = btn.dataset.view === state.viewMode;
+                btn.className = `view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+                    active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`;
+            });
+
+            // Boutons filtre créneau
+            document.querySelectorAll('.slot-filter-btn').forEach(btn => {
+                const active = btn.dataset.slotFilter === state.slotFilter;
+                btn.className = `slot-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    active
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                }`;
+            });
+
+            // Onglets graphiques secondaires
+            document.querySelectorAll('.subtab-btn').forEach(btn => {
+                const active = btn.dataset.subtab === state.activeSubTab;
+                btn.className = `subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`;
+            });
+
+            document.getElementById('subpanel-separated').classList.toggle('hidden', state.activeSubTab !== 'separated');
+            document.getElementById('subpanel-slots').classList.toggle('hidden', state.activeSubTab !== 'slots');
+        }
+
+        function renderKPIs(filteredEntries, periodEntries) {
+            const stiffnessEl = document.getElementById('kpi-stiffness');
+            const stiffnessSub = document.getElementById('kpi-stiffness-sub');
+            const painEl = document.getElementById('kpi-pain');
+            const painSub = document.getElementById('kpi-pain-sub');
+            const peakEl = document.getElementById('kpi-peak-slot');
+            const peakSub = document.getElementById('kpi-peak-sub');
+            const countEl = document.getElementById('kpi-count');
+            const countSub = document.getElementById('kpi-count-sub');
+
+            if (!filteredEntries.length) {
+                stiffnessEl.textContent = '—';
+                stiffnessSub.textContent = 'Aucune donnée';
+                painEl.textContent = '—';
+                painSub.textContent = 'Aucune donnée';
+                peakEl.textContent = '—';
+                peakSub.textContent = 'En attente de relevés';
+                countEl.textContent = '0';
+                countSub.textContent = 'Sur la période';
+                return;
+            }
+
+            const avgStiffness = calcAvg(filteredEntries.map(e => e.stiffness));
+            const avgPain = calcAvg(filteredEntries.map(e => e.pain));
+            const maxStiffness = Math.max(...filteredEntries.map(e => e.stiffness));
+            const maxPain = Math.max(...filteredEntries.map(e => e.pain));
+
+            stiffnessEl.textContent = avgStiffness.toFixed(1).replace('.', ',');
+            stiffnessSub.textContent = `${getSeverityStyle(avgStiffness).label} • Max ${maxStiffness}/10`;
+
+            painEl.textContent = avgPain.toFixed(1).replace('.', ',');
+            painSub.textContent = `${getSeverityStyle(avgPain).label} • Max ${maxPain}/10`;
+
+            // Calcul du moment le plus raide / douloureux sur la période globale
+            const slotStats = ['matin', 'midi', 'soir'].map(key => {
+                const items = periodEntries.filter(e => e.slot === key);
+                if (!items.length) return null;
+                const sAvg = calcAvg(items.map(e => e.stiffness));
+                const pAvg = calcAvg(items.map(e => e.pain));
+                return { key, label: SLOTS[key].short, sAvg, pAvg, combined: (sAvg + pAvg) / 2 };
+            }).filter(Boolean);
+
+            if (slotStats.length) {
+                slotStats.sort((a, b) => b.combined - a.combined);
+                const top = slotStats[0];
+                peakEl.textContent = top.label;
+                peakSub.textContent = `R: ${top.sAvg.toFixed(1)} • D: ${top.pAvg.toFixed(1)}`;
+            } else {
+                peakEl.textContent = '—';
+                peakSub.textContent = 'Données insuffisantes';
+            }
+
+            const uniqueDays = new Set(filteredEntries.map(e => e.date)).size;
+            countEl.textContent = String(filteredEntries.length);
+            countSub.textContent = `Sur ${uniqueDays} jour${uniqueDays > 1 ? 's' : ''}`;
+        }
+
+        /** Configuration partagée d'axe Y fixé de 0 à 10 */
+        function getBaseYAxisConfig(stepSize = 2) {
+            return {
+                min: 0,
+                max: 10,
+                ticks: {
+                    stepSize,
+                    color: '#64748b',
+                    font: { size: 11, family: 'Inter' }
+                },
+                grid: {
+                    color: 'rgba(148, 163, 184, 0.16)',
+                    drawBorder: false
+                }
+            };
+        }
+
+        function renderMainChart(filteredEntries) {
+            const canvas = document.getElementById('main-chart');
+            const emptyOverlay = document.getElementById('main-chart-empty');
+            const subtitle = document.getElementById('main-chart-subtitle');
+
+            const periodLabels = { '7': '7 derniers jours', '14': '14 derniers jours', '30': '30 derniers jours', '90': '90 derniers jours', 'all': 'tout l\'historique' };
+            const slotTxt = state.slotFilter === 'all' ? 'tous créneaux' : `${SLOTS[state.slotFilter].short.toLowerCase()} uniquement`;
+            const viewTxt = state.viewMode === 'daily' ? 'Moyenne par jour' : 'Relevés chronologiques';
+            subtitle.textContent = `${viewTxt} • ${periodLabels[state.period]} (${slotTxt})`;
+
+            if (mainChart) {
+                mainChart.destroy();
+                mainChart = null;
+            }
+
+            if (!filteredEntries.length) {
+                emptyOverlay.classList.remove('hidden');
+                return;
+            }
+            emptyOverlay.classList.add('hidden');
+
+            const series = buildChartSeries(filteredEntries);
+            const labels = series.map(p => p.label);
+            const datasets = [];
+
+            if (state.showStiffness) {
+                datasets.push({
+                    label: 'Raideur',
+                    data: series.map(p => p.stiffness),
+                    borderColor: '#4f46e5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.08)',
+                    pointBackgroundColor: '#4f46e5',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 2,
+                    pointRadius: series.length > 35 ? 2.5 : 4,
+                    pointHoverRadius: 6,
+                    borderWidth: 2.5,
+                    tension: 0.3,
+                    fill: true
+                });
+            }
+
+            if (state.showPain) {
+                datasets.push({
+                    label: 'Douleurs L4/S1',
+                    data: series.map(p => p.pain),
+                    borderColor: '#e11d48',
+                    backgroundColor: 'rgba(225, 29, 72, 0.07)',
+                    pointBackgroundColor: '#e11d48',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 2,
+                    pointRadius: series.length > 35 ? 2.5 : 4,
+                    pointHoverRadius: 6,
+                    borderWidth: 2.5,
+                    tension: 0.3,
+                    fill: true
+                });
+            }
+
+            mainChart = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#e2e8f0',
+                            footerColor: '#cbd5e1',
+                            padding: 12,
+                            cornerRadius: 12,
+                            displayColors: true,
+                            callbacks: {
+                                title: (items) => {
+                                    const pt = series[items[0].dataIndex];
+                                    return `${pt.fullLabel} — ${pt.slotLabel}`;
+                                },
+                                label: (ctx) => ` ${ctx.dataset.label} : ${ctx.parsed.y} / 10`,
+                                footer: (items) => {
+                                    const pt = series[items[0].dataIndex];
+                                    return pt.note ? `\nNote : ${pt.note}` : '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: '#64748b',
+                                maxRotation: 45,
+                                autoSkip: true,
+                                maxTicksLimit: 12,
+                                font: { size: 11, family: 'Inter' }
+                            },
+                            grid: { display: false }
+                        },
+                        y: getBaseYAxisConfig(2)
+                    }
+                }
+            });
+        }
+
+        function renderSecondaryCharts(filteredEntries, periodEntries) {
+            // 1. Courbes séparées (Raideur & Douleurs L4/S1)
+            const series = buildChartSeries(filteredEntries);
+            const labels = series.map(p => p.label);
+
+            if (stiffnessChart) { stiffnessChart.destroy(); stiffnessChart = null; }
+            if (painChart) { painChart.destroy(); painChart = null; }
+            if (slotsChart) { slotsChart.destroy(); slotsChart = null; }
+
+            const sRangeEl = document.getElementById('sep-stiffness-range');
+            const pRangeEl = document.getElementById('sep-pain-range');
+
+            if (series.length) {
+                const sVals = series.map(p => p.stiffness);
+                const pVals = series.map(p => p.pain);
+                sRangeEl.textContent = `Min ${Math.min(...sVals)} • Max ${Math.max(...sVals)}`;
+                pRangeEl.textContent = `Min ${Math.min(...pVals)} • Max ${Math.max(...pVals)}`;
+
+                stiffnessChart = new Chart(document.getElementById('stiffness-only-chart').getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Raideur',
+                            data: sVals,
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                            borderWidth: 2,
+                            pointRadius: series.length > 25 ? 2 : 3,
+                            tension: 0.3,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                                padding: 10,
+                                cornerRadius: 10,
+                                callbacks: {
+                                    title: (items) => `${series[items[0].dataIndex].fullLabel} (${series[items[0].dataIndex].slotLabel})`,
+                                    label: (ctx) => ` Raideur : ${ctx.parsed.y} / 10`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#64748b', maxTicksLimit: 6, font: { size: 10 } }, grid: { display: false } },
+                            y: getBaseYAxisConfig(2)
+                        }
+                    }
+                });
+
+                painChart = new Chart(document.getElementById('pain-only-chart').getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Douleurs L4/S1',
+                            data: pVals,
+                            borderColor: '#e11d48',
+                            backgroundColor: 'rgba(225, 29, 72, 0.11)',
+                            borderWidth: 2,
+                            pointRadius: series.length > 25 ? 2 : 3,
+                            tension: 0.3,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                                padding: 10,
+                                cornerRadius: 10,
+                                callbacks: {
+                                    title: (items) => `${series[items[0].dataIndex].fullLabel} (${series[items[0].dataIndex].slotLabel})`,
+                                    label: (ctx) => ` Douleurs L4/S1 : ${ctx.parsed.y} / 10`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#64748b', maxTicksLimit: 6, font: { size: 10 } }, grid: { display: false } },
+                            y: getBaseYAxisConfig(2)
+                        }
+                    }
+                });
+            } else {
+                sRangeEl.textContent = '';
+                pRangeEl.textContent = '';
+            }
+
+            // 2. Comparaison Matin / Midi / Soir (sur toute la période sélectionnée)
+            const slotKeys = ['matin', 'midi', 'soir'];
+            const slotAverages = slotKeys.map(k => {
+                const items = periodEntries.filter(e => e.slot === k);
+                return {
+                    key: k,
+                    label: SLOTS[k].short,
+                    count: items.length,
+                    stiffness: calcAvg(items.map(e => e.stiffness)) ?? 0,
+                    pain: calcAvg(items.map(e => e.pain)) ?? 0,
+                    hasData: items.length > 0
+                };
+            });
+
+            slotsChart = new Chart(document.getElementById('slots-bar-chart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Matin', 'Midi', 'Soir (avant coucher)'],
+                    datasets: [
+                        {
+                            label: 'Raideur moyenne',
+                            data: slotAverages.map(s => s.hasData ? s.stiffness : null),
+                            backgroundColor: 'rgba(79, 70, 229, 0.85)',
+                            borderRadius: 8,
+                            barPercentage: 0.65,
+                            categoryPercentage: 0.6
+                        },
+                        {
+                            label: 'Douleurs L4/S1 moyennes',
+                            data: slotAverages.map(s => s.hasData ? s.pain : null),
+                            backgroundColor: 'rgba(225, 29, 72, 0.85)',
+                            borderRadius: 8,
+                            barPercentage: 0.65,
+                            categoryPercentage: 0.6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { usePointStyle: true, boxWidth: 8, font: { size: 11, family: 'Inter' } }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                label: (ctx) => ` ${ctx.dataset.label} : ${ctx.parsed.y} / 10`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#334155', font: { size: 12, weight: '600' } } },
+                        y: getBaseYAxisConfig(2)
+                    }
+                }
+            });
+
+            // Cartes résumées sous le graphique en barres
+            const summaryContainer = document.getElementById('slots-summary-cards');
+            summaryContainer.innerHTML = slotAverages.map(s => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                    <p class="text-xs font-bold text-slate-700">${s.label}</p>
+                    ${s.hasData ? `
+                        <div class="mt-1.5 flex items-center justify-center gap-2 text-xs font-semibold">
+                            <span class="text-indigo-700">R: ${s.stiffness.toFixed(1)}</span>
+                            <span class="text-slate-300">|</span>
+                            <span class="text-rose-600">D: ${s.pain.toFixed(1)}</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-0.5">${s.count} relevé${s.count > 1 ? 's' : ''}</p>
+                    ` : `<p class="text-[11px] text-slate-400 mt-1.5">Aucun relevé</p>`}
+                </div>
+            `).join('');
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('history-table-body');
+            const mobileList = document.getElementById('history-mobile-list');
+            const emptyState = document.getElementById('history-empty');
+            const subtitle = document.getElementById('history-subtitle');
+
+            const query = state.searchQuery.trim().toLowerCase();
+
+            // Tri chronologique inversé (plus récent en premier)
+            const sorted = [...state.entries].sort((a, b) => {
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return SLOTS[b.slot].order - SLOTS[a.slot].order;
+            });
+
+            const displayed = query
+                ? sorted.filter(e =>
+                    e.date.includes(query) ||
+                    formatDateFR(e.date, true).toLowerCase().includes(query) ||
+                    SLOTS[e.slot].label.toLowerCase().includes(query) ||
+                    (e.note || '').toLowerCase().includes(query)
+                  )
+                : sorted;
+
+            subtitle.textContent = `${displayed.length} relevé${displayed.length > 1 ? 's' : ''} affiché${displayed.length > 1 ? 's' : ''}${query ? ' (filtrés)' : ' au total'}`;
+
+            if (!displayed.length) {
+                tbody.innerHTML = '';
+                mobileList.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            // Rendu tableau desktop / impression
+            tbody.innerHTML = displayed.map(e => {
+                const sSev = getSeverityStyle(e.stiffness);
+                const pSev = getSeverityStyle(e.pain);
+                const slotInfo = SLOTS[e.slot];
+                const demoTag = e.isDemo ? '<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 no-print">Exemple</span>' : '';
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-5 font-medium text-slate-900 whitespace-nowrap capitalize">
+                            ${formatDateFR(e.date, true)}${demoTag}
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold border ${slotInfo.badgeClass}">
+                                ${slotInfo.short}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums ${sSev.badge}">
+                                ${e.stiffness} / 10
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums ${pSev.badge}">
+                                ${e.pain} / 10
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600 max-w-xs">
+                            ${e.note ? escapeHtml(e.note) : '<span class="text-slate-300">—</span>'}
+                        </td>
+                        <td class="py-3.5 px-5 text-right whitespace-nowrap no-print">
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" data-action="edit" data-id="${escapeHtml(e.id)}" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition" title="Modifier ce relevé" aria-label="Modifier">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" data-action="delete" data-id="${escapeHtml(e.id)}" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" title="Supprimer ce relevé" aria-label="Supprimer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Rendu cartes mobiles
+            mobileList.innerHTML = displayed.map(e => {
+                const sSev = getSeverityStyle(e.stiffness);
+                const pSev = getSeverityStyle(e.pain);
+                const slotInfo = SLOTS[e.slot];
+
+                return `
+                    <div class="p-4 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-bold text-slate-900 capitalize">${formatDateFR(e.date, true)}</span>
+                                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${slotInfo.badgeClass}">${slotInfo.short}</span>
+                                ${e.isDemo ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800">Exemple</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button type="button" data-action="edit" data-id="${escapeHtml(e.id)}" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition" aria-label="Modifier">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" data-action="delete" data-id="${escapeHtml(e.id)}" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" aria-label="Supprimer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                                <span class="text-xs font-medium text-slate-600">Raideur</span>
+                                <span class="px-2 py-0.5 rounded-md text-xs font-bold tabular-nums ${sSev.badge}">${e.stiffness}/10</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                                <span class="text-xs font-medium text-slate-600">L4/S1</span>
+                                <span class="px-2 py-0.5 rounded-md text-xs font-bold tabular-nums ${pSev.badge}">${e.pain}/10</span>
+                            </div>
+                        </div>
+                        ${e.note ? `<p class="text-xs text-slate-600 bg-slate-50/70 rounded-xl px-3 py-2 border border-slate-100">${escapeHtml(e.note)}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updatePrintMetadata(filteredEntries) {
+            const genEl = document.getElementById('print-date-generated');
+            const perEl = document.getElementById('print-period-summary');
+            const nowStr = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+            genEl.textContent = `Édité le ${nowStr}`;
+            const periodNames = { '7': '7 derniers jours', '14': '14 derniers jours', '30': '30 derniers jours', '90': '90 derniers jours', 'all': 'Historique complet' };
+            perEl.textContent = `Période : ${periodNames[state.period]} (${filteredEntries.length} relevé${filteredEntries.length > 1 ? 's' : ''})`;
+        }
+
+        // =========================================================================
+        // 8. EXPORT CSV (COMPATIBLE EXCEL FR) & IMPRESSION / PDF
+        // =========================================================================
+        function exportToCSV() {
+            if (!state.entries.length) {
+                showToast("Aucun relevé à exporter.", "info");
+                return;
+            }
+
+            const sorted = sortChronological(state.entries);
+            const headers = ['Date', 'Créneau', 'Raideur (/10)', 'Douleurs régions L4/S1 (/10)', 'Note / Contexte'];
+            const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+            const rows = sorted.map(e => [
+                e.date,
+                SLOTS[e.slot].label,
+                e.stiffness,
+                e.pain,
+                e.note || ''
+            ].map(escapeCSV).join(';'));
+
+            // BOM UTF-8 (\uFEFF) indispensable pour une ouverture propre dans Excel en français
+            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(';'), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `suivi_dos_L4_S1_${getTodayISO()}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast("Export CSV téléchargé (compatible Excel).", "success");
+        }
+
+        // =========================================================================
+        // 9. ÉCOUTEURS D'ÉVÉNEMENTS UTILISATEUR
+        // =========================================================================
+        function bindEvents() {
+            // Changement de date
+            document.getElementById('entry-date').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    state.selectedDate = e.target.value;
+                    syncFormWithSelectedSlot();
+                }
+            });
+
+            document.getElementById('btn-prev-day').addEventListener('click', () => {
+                state.selectedDate = shiftISODate(state.selectedDate, -1);
+                syncFormWithSelectedSlot();
+            });
+
+            document.getElementById('btn-next-day').addEventListener('click', () => {
+                state.selectedDate = shiftISODate(state.selectedDate, 1);
+                syncFormWithSelectedSlot();
+            });
+
+            document.getElementById('btn-today').addEventListener('click', () => {
+                state.selectedDate = getTodayISO();
+                state.selectedSlot = getDefaultSlotByHour();
+                syncFormWithSelectedSlot();
+            });
+
+            // Sélection de créneau
+            document.querySelectorAll('.slot-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.selectedSlot = btn.dataset.slot;
+                    syncFormWithSelectedSlot();
+                });
+            });
+
+            // Sliders et boutons - / +
+            ['stiffness', 'pain'].forEach(type => {
+                const slider = document.getElementById(`slider-${type}`);
+                slider.addEventListener('input', (e) => updateSliderVisual(type, e.target.value));
+            });
+
+            document.querySelectorAll('[data-step]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const type = btn.dataset.step;
+                    const delta = parseInt(btn.dataset.delta, 10);
+                    const slider = document.getElementById(`slider-${type}`);
+                    const nextVal = Math.max(0, Math.min(10, Number(slider.value) + delta));
+                    updateSliderVisual(type, nextVal);
+                });
+            });
+
+            // Raccourcis de contexte (tags rapides)
+            document.querySelectorAll('.quick-tag').forEach(tag => {
+                tag.addEventListener('click', () => {
+                    const noteEl = document.getElementById('entry-note');
+                    const word = tag.textContent.replace(/^\+\s*/, '').trim();
+                    const current = noteEl.value.trim();
+                    if (!current.toLowerCase().includes(word.toLowerCase())) {
+                        noteEl.value = current ? `${current}, ${word.toLowerCase()}` : word;
+                    }
+                    noteEl.focus();
+                });
+            });
+
+            // Soumission du formulaire
+            document.getElementById('entry-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const date = document.getElementById('entry-date').value || getTodayISO();
+                const slot = state.selectedSlot;
+                const stiffness = Number(document.getElementById('slider-stiffness').value);
+                const pain = Number(document.getElementById('slider-pain').value);
+                const note = document.getElementById('entry-note').value.trim();
+
+                const entry = {
+                    id: `${date}_${slot}`,
+                    date,
+                    slot,
+                    stiffness,
+                    pain,
+                    note,
+                    isDemo: false,
+                    updatedAt: Date.now()
+                };
+
+                await saveEntry(entry);
+            });
+
+            // Filtres de période
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.period = btn.dataset.period;
+                    renderAll();
+                });
+            });
+
+            // Filtres de vue
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.viewMode = btn.dataset.view;
+                    renderAll();
+                });
+            });
+
+            // Filtre par créneau
+            document.querySelectorAll('.slot-filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.slotFilter = btn.dataset.slotFilter;
+                    renderAll();
+                });
+            });
+
+            // Cases à cocher courbes
+            document.getElementById('toggle-stiffness').addEventListener('change', (e) => {
+                state.showStiffness = e.target.checked;
+                renderMainChart(getFilteredEntries());
+            });
+            document.getElementById('toggle-pain').addEventListener('change', (e) => {
+                state.showPain = e.target.checked;
+                renderMainChart(getFilteredEntries());
+            });
+
+            // Onglets graphiques secondaires
+            document.querySelectorAll('.subtab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.activeSubTab = btn.dataset.subtab;
+                    renderFilterButtons();
+                    // Force Chart.js à recalculer les dimensions après affichage du panneau
+                    setTimeout(() => {
+                        if (stiffnessChart) stiffnessChart.resize();
+                        if (painChart) painChart.resize();
+                        if (slotsChart) slotsChart.resize();
+                    }, 30);
+                });
+            });
+
+            // Recherche dans l'historique
+            document.getElementById('history-search').addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                renderHistory();
+            });
+
+            // Délégation d'événements Modifier / Supprimer sur l'historique (desktop + mobile)
+            const handleHistoryAction = (e) => {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const action = btn.dataset.action;
+                const id = btn.dataset.id;
+                const entry = state.entries.find(item => item.id === id);
+                if (!entry) return;
+
+                if (action === 'edit') {
+                    state.selectedDate = entry.date;
+                    state.selectedSlot = entry.slot;
+                    syncFormWithSelectedSlot();
+                    document.getElementById('section-entry').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    showToast(`Relevé du ${formatDateFR(entry.date)} (${SLOTS[entry.slot].short}) chargé pour modification.`, 'info');
+                } else if (action === 'delete') {
+                    openConfirmModal(
+                        "Supprimer ce relevé ?",
+                        `Voulez-vous vraiment supprimer le relevé du ${formatDateFR(entry.date, true)} (${SLOTS[entry.slot].label}) ?`,
+                        () => deleteEntryById(entry.id)
+                    );
+                }
+            };
+            document.getElementById('history-table-body').addEventListener('click', handleHistoryAction);
+            document.getElementById('history-mobile-list').addEventListener('click', handleHistoryAction);
+
+            // Export CSV & Impression
+            document.getElementById('btn-export-csv').addEventListener('click', exportToCSV);
+            document.getElementById('btn-print').addEventListener('click', () => {
+                window.print();
+            });
+
+            // Modale de confirmation
+            document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+            document.getElementById('modal-confirm').addEventListener('click', () => {
+                const fn = pendingConfirmAction;
+                closeConfirmModal();
+                if (typeof fn === 'function') fn();
+            });
+            document.getElementById('confirm-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'confirm-modal') closeConfirmModal();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeConfirmModal();
+            });
+        }
+
+        // =========================================================================
+        // 10. DÉMARRAGE DE L'APPLICATION
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            bindEvents();
+            syncFormWithSelectedSlot();
+            renderAll();
+            initFirebaseAndSync();
+        });
+    </script>
+</body>
+</html>
